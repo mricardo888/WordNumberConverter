@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Run test suite
+        run: python -m unittest discover -s tests -v
+
+      - name: Smoke-check CLI and MCP server
+        run: |
+          python -m word_number_converter -15 --lang de --json
+          python -m word_number_converter "2.5 million" --json
+          python -m word_number_converter --normalize digits "Send twenty-five dollars to room three hundred four"
+          printf '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' | python -m word_number_converter --mcp

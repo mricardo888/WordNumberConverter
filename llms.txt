@@ -1,0 +1,116 @@
+# word-number-converter (v0.2.0)
+
+> Zero-dependency, PEP 561 typed Python library, CLI, LLM tool-calling suite, and MCP stdio server for bidirectional conversion between numbers and words across 9 languages/numeral systems.
+
+- PyPI: `https://pypi.org/project/word-number-converter/`
+- Repo: `https://github.com/mricardo888/WordNumberConverter`
+- Requires: Python `>=3.9`, **0 runtime dependencies**
+- License: MIT
+
+## Install
+
+```bash
+pip install word-number-converter
+# or run MCP / CLI without pre-installing:
+uvx word-number-converter --mcp
+```
+
+## Supported Languages & Numeral Systems (All Bidirectional)
+
+| Code | Language | Systems / Options | Range |
+| --- | --- | --- | --- |
+| `en` | English | cardinals, `ordinal=True`, decimals, hybrid (`"2.5 million"`), suffix ordinals (`"21st"`) | `±(10^21 - 1)` |
+| `zh` | Chinese | `simplified`, `traditional`, `financial`, `financial_traditional`, hybrid (`"3.5万"`, `"2.5亿"`) | `±(10^20 - 1)` |
+| `es` | Spanish | cardinals (with `un`/`veintiún` apocope), decimals, accent-insensitive parsing | `±(10^18 - 1)` |
+| `fr` | French | cardinals (`cent`/`quatre-vingts` rules), decimals, Belgian/Swiss aliases | `±(10^18 - 1)` |
+| `de` | German | compound words up to thousands, long-scale millions/milliards+, decimals | `±(10^18 - 1)` |
+| `sw` | Swahili | head-first scales (`elfu`, `laki`, `milioni`, `bilioni`, `trilioni`, `kwadrilioni`), decimals | `±(10^18 - 1)` |
+| `ja` | Japanese | `romaji` (default), `kanji`, Hepburn euphonic parsing, decimals | `±(10^16 - 1)` |
+| `ar` | Arabic | singular/dual/plural scales, diacritic & alef normalization, decimals | `±(10^18 - 1)` |
+| `roman` | Roman | canonical strict validation (`strict=True`), additive mode (`strict=False`) | `1..3999` |
+
+Common BCP-47/name aliases accepted (`en-US`, `en-GB`, `zh-CN`, `zh-TW`, `zh-HK`, `es-ES`, `fr-FR`, `de-DE`, `sw-KE`, `ja-JP`, `ar-SA`, `latin`, etc.).
+
+## Python API Quick Reference
+
+```python
+from word_number_converter import (
+    WordNumberConverter,
+    number_to_words,
+    words_to_number,
+    convert,
+    convert_detailed,
+    convert_batch,
+    detect_language,
+    extract_numbers,
+    replace_numbers_in_text,
+    get_capabilities,
+    get_tool_definitions,
+    execute_tool,
+)
+
+number_to_words(1994, lang="roman")                      # "MCMXCIV"
+number_to_words(21, lang="en", ordinal=True)             # "twenty-first"
+number_to_words(-3.14, lang="en")                        # "minus three point one four"
+number_to_words(1024, lang="zh", system="financial")     # "壹仟零贰拾肆"
+number_to_words(2024, lang="ja", system="kanji")         # "二千二十四"
+
+words_to_number("2.5 million")                           # 2500000 (auto-detects 'en')
+words_to_number("壹仟零贰拾肆")                           # 1024 (auto-detects 'zh')
+words_to_number("quatre-vingt-douze")                    # 92 (auto-detects 'fr')
+words_to_number("eintausendzweiundvierzig")              # 1042 (auto-detects 'de')
+
+# Cross-language conversion
+convert("forty-two", target_lang="roman")                # "XLII"
+convert("MCMXCIV", target_lang="zh")                     # "一千九百九十四"
+convert_detailed("2.5 million").to_dict()                # JSON-serializable dict
+
+# In-text extraction & normalization (ASR / RAG / TTS)
+extract_numbers("Send twenty-five dollars to room 304")
+replace_numbers_in_text("Send twenty-five dollars to room three hundred four", to="digits")
+# -> "Send 25 dollars to room 304"
+replace_numbers_in_text("Meet at 3 on May 21st", to="words")
+# -> "Meet at three on May twenty-first"
+```
+
+## MCP Server (Zero Dependencies)
+
+```json
+{
+  "mcpServers": {
+    "word-number-converter": {
+      "command": "uvx",
+      "args": ["word-number-converter", "--mcp"]
+    }
+  }
+}
+```
+
+Or locally with Python: `python -m word_number_converter --mcp`.
+
+Exposed MCP tools:
+1. `convert_number` — number -> words, words -> number, or cross-language words -> words.
+2. `extract_and_normalize_numbers` — extract structured number mentions or normalize text to `digits` or `words`.
+3. `list_supported_languages` — machine-readable language/range/capability catalog.
+
+## LLM Tool Calling (OpenAI, Anthropic, Gemini, MCP)
+
+```python
+tools = get_tool_definitions(format="openai")     # or "anthropic", "gemini", "mcp"
+result = execute_tool("convert_number", '{"value": 1994, "target_lang": "roman"}')
+# -> {"ok": True, "input": 1994, "output": "MCMXCIV", "input_type": "number", ...}
+# Invalid inputs never raise; they return {"ok": False, "error": "...", "error_type": "...", "hint": "..."}
+```
+
+## CLI (`word-number-converter` or `wnc`)
+
+```bash
+word-number-converter -15 --lang de --json
+word-number-converter "2.5 million" --json
+word-number-converter --extract --json "Bought twenty-one apples for 3.5 million"
+word-number-converter --normalize digits "Send twenty-five dollars to room three hundred four"
+word-number-converter --batch --json < inputs.txt
+word-number-converter --tools openai
+word-number-converter --capabilities
+word-number-converter --mcp
+```
